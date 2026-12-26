@@ -1,6 +1,6 @@
 "use client";
 
-import { AudioLines, FolderKanban, History, LayoutDashboard, Library, ListMusic, Menu, Mic, Settings, Users, X } from "lucide-react";
+import { AudioLines, FolderKanban, History, LayoutDashboard, Library, ListMusic, Menu, Mic, Music, Scissors, Settings, Sparkles, Users, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
@@ -14,6 +14,9 @@ const NAV = [
   { href: "/voices", label: "Voices", icon: Users },
   { href: "/projects", label: "Projects", icon: FolderKanban },
   { href: "/library", label: "Audio library", icon: Library },
+  { href: "/sfx", label: "Sound effects", icon: Sparkles },
+  { href: "/music", label: "Background music", icon: Music },
+  { href: "/editor", label: "Audio editor", icon: Scissors },
   { href: "/history", label: "History", icon: History },
   { href: "/settings", label: "Settings", icon: Settings },
 ];
@@ -63,7 +66,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <AudioLines className="size-5 text-primary" aria-hidden />
           <span className="text-sm font-semibold tracking-tight">AI Voice Studio</span>
         </div>
-        <nav aria-label="Main" className="flex flex-1 flex-col gap-0.5">
+        <nav aria-label="Main" className="flex flex-1 flex-col gap-0.5 overflow-y-auto">
           {NAV.map(({ href, label, icon: Icon }) => {
             const active = href === "/" ? pathname === "/" : pathname.startsWith(href);
             return (

@@ -54,9 +54,10 @@ def write_project_manifest(session: Session, layout: Layout, project_id: str) ->
             "audio": f"audio/{r.filename}",
             "metadata": f"metadata/{r.scene_id}.json",
             "duration_seconds": r.duration_seconds,
-            "language": r.language,
+            "language": r.language or None,
             "voice_id": r.voice_id,
             "transcript": r.transcript,
+            **({"edited_from": r.meta["edit"]["source"]} if r.meta.get("edit") else {}),
         }
         for n, r in enumerate(rows, 1)
     ]

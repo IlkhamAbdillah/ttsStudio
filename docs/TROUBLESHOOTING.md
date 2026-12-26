@@ -17,6 +17,7 @@ Start with `voice doctor`. It names what is wrong and usually how to fix it.
 | `already_running` | Another job has that scene. See `voice status`, then wait or `voice cancel JOB`. |
 | `output_folder_missing` | The drive or folder is not connected. Restore it, or check the path in Settings. |
 | `output_folder_failed` | Nothing was moved. Check free space and permissions, and close programs that have the files open. |
+| `unsupported_audio` | The file is damaged or not WAV, MP3, FLAC or OGG. Convert it, for example `ffmpeg -i song.m4a song.mp3`. |
 | `port_in_use` | The server may already be running (`voice status`). Otherwise set `VOICE_PORT`. |
 | `tool_missing` | Install FFmpeg and make sure `ffmpeg` is on your `PATH`. |
 | `keyring_unavailable` | Normal on WSL and servers. Use `--storage env_file`. |

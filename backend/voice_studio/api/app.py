@@ -10,6 +10,7 @@ from typing import Annotated, Any, Literal
 
 from fastapi import FastAPI, Query, Request, Response
 from fastapi import Path as PathParam
+from fastapi.concurrency import run_in_threadpool
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
@@ -18,12 +19,14 @@ from starlette.exceptions import HTTPException
 from .. import __version__
 from ..config import Config, load_config
 from ..errors import NotFound, StudioError
+from ..paths import temp_path
 from ..schemas import (
     LANGUAGES,
     AudioRename,
     BatchManifest,
     BatchRequest,
     CredentialUpdate,
+    EditRequest,
     ErrorResponse,
     ExportRequest,
     GenerateRequest,
@@ -32,12 +35,14 @@ from ..schemas import (
     ProjectUpdate,
     ScriptImport,
     SettingsUpdate,
+    SoundUpdate,
     VoiceCreate,
     VoiceDesign,
     VoiceDuplicate,
     VoiceUpdate,
 )
 from ..services.projects import describe_errors
+from ..services.sounds import TYPES, Kind, sound_filename
 from ..services.studio import ProviderFactory, Studio, google_factory
 from .security import COOKIE, LocalGuard, load_token, session_value
 
@@ -46,6 +51,7 @@ API = "/api/v1"
 Json = dict[str, Any]
 Limit = Annotated[int, Query(ge=1, le=200)]
 Offset = Annotated[int, Query(ge=0)]
+SoundName = Annotated[str, Query(min_length=1, max_length=500)]
 PreviewId = Annotated[str, PathParam(pattern=r"^[0-9a-f]{32}$")]
 
 DESCRIPTION = """
@@ -365,6 +371,65 @@ def create_app(
             filename=path.name,
             content_disposition_type="attachment" if download else "inline",
         )
+
+    @app.post(f"{API}/edits", tags=["audio"], status_code=201)
+    def edit_audio(data: EditRequest) -> Json:
+        """Cut, fade and change the volume, and save the result in a project. The source is not changed."""
+        return studio.edits.create(data)
+
+    # -- sound effects and music --------------------------------------------------------------------
+
+    @app.get(f"{API}/sounds/{{kind}}", tags=["sounds"])
+    def list_sounds(kind: Kind, search: Annotated[str | None, Query(max_length=200)] = None) -> Json:
+        """Every audio file in the folder. `path` is absolute and can be used directly."""
+        return studio.sounds.list(kind, search)
+
+    @app.put(
+        f"{API}/sounds/{{kind}}/file",
+        tags=["sounds"],
+        status_code=201,
+        openapi_extra={
+            "requestBody": {
+                "required": True,
+                "content": {"application/octet-stream": {"schema": {"type": "string", "format": "binary"}}},
+            }
+        },
+    )
+    async def add_sound(
+        request: Request, kind: Kind, name: SoundName,
+        description: Annotated[str, Query(max_length=1000)] = "", overwrite: bool = False,
+    ) -> Json:  # fmt: skip
+        """Add a file. The request body is the file itself, at most 300 MB."""
+        name = sound_filename(name)
+        tmp = temp_path(config.runtime_dir, Path(name).suffix)
+        try:
+            with tmp.open("wb") as handle:
+                async for chunk in request.stream():
+                    handle.write(chunk)
+            return await run_in_threadpool(
+                studio.sounds.add, kind, name, tmp, description.strip(), overwrite=overwrite
+            )
+        finally:
+            tmp.unlink(missing_ok=True)
+
+    @app.get(f"{API}/sounds/{{kind}}/file", tags=["sounds"], response_class=FileResponse)
+    def sound_file(kind: Kind, name: SoundName, download: bool = False) -> FileResponse:
+        path = studio.sounds.path(kind, name)
+        return FileResponse(
+            path,
+            media_type=TYPES[path.suffix.lower()],
+            filename=path.name,
+            content_disposition_type="attachment" if download else "inline",
+        )
+
+    @app.patch(f"{API}/sounds/{{kind}}/file", tags=["sounds"])
+    def update_sound(kind: Kind, name: SoundName, data: SoundUpdate) -> Json:
+        """Rename or describe a file."""
+        return studio.sounds.update(kind, name, data.new_name, data.description)
+
+    @app.delete(f"{API}/sounds/{{kind}}/file", tags=["sounds"])
+    def delete_sound(kind: Kind, name: SoundName) -> Json:
+        return studio.sounds.delete(kind, name)
 
     # -- settings --------------------------------------------------------------------------------
 

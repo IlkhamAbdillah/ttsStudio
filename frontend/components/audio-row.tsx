@@ -1,6 +1,7 @@
 "use client";
 
-import { Download, FileMusic, Info, Pencil, Trash2 } from "lucide-react";
+import { Download, FileMusic, Info, Pencil, Scissors, Trash2 } from "lucide-react";
+import Link from "next/link";
 import { useState } from "react";
 import { AudioPlayer } from "@/components/audio-player";
 import { Confirm, Field, Spinner } from "@/components/common";
@@ -8,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { api, fileUrl, type Audio } from "@/lib/api";
-import { bytes, clock, languageName, when } from "@/lib/format";
+import { bytes, clock, languageName, timestamp, when } from "@/lib/format";
 import { refresh, useAction, useApi } from "@/lib/hooks";
 
 const changed = () => refresh("/audio", "/projects", "/status");
@@ -18,13 +19,22 @@ function Details({ audio, onClose }: { audio: Audio; onClose: () => void }) {
   const rows: [string, React.ReactNode][] = [
     ["Integrity", check ? (check.valid ? "File matches its metadata" : check.problems.join(" ")) : "Checking…"],
     ["Project and scene", `${audio.project_id} / ${audio.scene_id}`],
-    ["Language", languageName(audio.language)],
-    ["Voice", audio.dialogue ? [...new Set(audio.dialogue.map((d) => d.speaker))].join(", ") : `${audio.voice_profile?.name ?? "Google voice"} (${audio.provider_voice_id})`],
-    ["Model", audio.model],
+    ...(audio.edit
+      ? ([
+          ["Edited from", audio.edit.source],
+          [
+            "Edit",
+            `${timestamp(audio.edit.start_seconds)} to ${timestamp(audio.edit.end_seconds)}, fade in ${audio.edit.fade_in_seconds} s, fade out ${audio.edit.fade_out_seconds} s, volume ${audio.edit.volume_percent}%`,
+          ],
+        ] as [string, React.ReactNode][])
+      : []),
+    ["Language", audio.language ? languageName(audio.language) : "None"],
+    ["Voice", audio.dialogue ? [...new Set(audio.dialogue.map((d) => d.speaker))].join(", ") : audio.provider_voice_id ? `${audio.voice_profile?.name ?? "Google voice"} (${audio.provider_voice_id})` : "None"],
+    ["Model", audio.model ?? "None"],
     ["Style sent", audio.effective_style || "None"],
     ["Format", `${audio.encoding}, ${audio.sample_rate} Hz, ${audio.channels === 1 ? "mono" : `${audio.channels} channels`}`],
     ["Length and size", `${audio.duration_seconds.toFixed(2)} s, ${bytes(audio.file_size_bytes)}`],
-    ["Generated", new Date(audio.generated_at).toLocaleString("en-US")],
+    [audio.edit ? "Edited" : "Generated", new Date(audio.generated_at).toLocaleString("en-US")],
     ["Audio file", <code key="p">{audio.output_path}</code>],
     ["Metadata file", <code key="m">{audio.metadata_path}</code>],
     ["SHA-256", <code key="s">{audio.sha256}</code>],
@@ -34,7 +44,7 @@ function Details({ audio, onClose }: { audio: Audio; onClose: () => void }) {
       <DialogContent className="max-h-[85dvh] overflow-y-auto sm:max-w-xl">
         <DialogHeader>
           <DialogTitle>{audio.filename}</DialogTitle>
-          <DialogDescription className="whitespace-pre-wrap">{audio.transcript}</DialogDescription>
+          <DialogDescription className="whitespace-pre-wrap">{audio.transcript || "No transcript"}</DialogDescription>
         </DialogHeader>
         <dl className="grid gap-2.5">
           {rows.map(([k, v]) => (
@@ -98,9 +108,18 @@ export function AudioRow({ audio, autoPlay }: { audio: Audio; autoPlay?: boolean
     <article className="grid gap-2 p-4" aria-label={audio.filename}>
       <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
         <div className="min-w-0 flex-1 basis-60">
-          <p className="line-clamp-2 text-sm">{audio.transcript}</p>
+          <p className="line-clamp-2 text-sm">{audio.transcript || audio.filename}</p>
           <p className="mt-1 text-xs text-muted-foreground">
-            {audio.filename} · {audio.project_id} · {languageName(audio.language)} · {audio.voice_profile?.name ?? audio.provider_voice_id ?? "Dialogue"} · {when(audio.generated_at)}
+            {[
+              audio.filename,
+              audio.project_id,
+              audio.language && languageName(audio.language),
+              audio.voice_profile?.name ?? audio.provider_voice_id ?? (audio.dialogue && "Dialogue"),
+              audio.edit && `Edited from ${audio.edit.source}`,
+              when(audio.generated_at),
+            ]
+              .filter(Boolean)
+              .join(" · ")}
           </p>
         </div>
         <div className="flex gap-1">
@@ -113,6 +132,9 @@ export function AudioRow({ audio, autoPlay }: { audio: Audio; autoPlay?: boolean
           <Button size="icon-sm" variant="ghost" aria-label="Download MP3" title="Download MP3" disabled={busy === "mp3"} onClick={downloadMp3}>
             {busy === "mp3" ? <Spinner /> : <FileMusic />}
           </Button>
+          <Button size="icon-sm" variant="ghost" aria-label="Edit audio" title="Edit audio" nativeButton={false} render={<Link href={`/editor?source=${encodeURIComponent(audio.id)}`} />}>
+            <Scissors />
+          </Button>
           <Button size="icon-sm" variant="ghost" aria-label="Rename" title="Rename" onClick={() => setDialog("rename")}>
             <Pencil />
           </Button>
@@ -124,7 +146,7 @@ export function AudioRow({ audio, autoPlay }: { audio: Audio; autoPlay?: boolean
       {audio.file_exists ? (
         <AudioPlayer src={fileUrl(audio.id)} version={audio.generated_at} label={audio.filename} duration={audio.duration_seconds} autoPlay={autoPlay} />
       ) : (
-        <p className="text-xs text-destructive">The audio file is missing from disk. Generate the scene again to restore it.</p>
+        <p className="text-xs text-destructive">The audio file is missing from disk. {audio.edit ? "Edit it again" : "Generate the scene again"} to restore it.</p>
       )}
       {dialog === "info" && <Details audio={audio} onClose={close} />}
       {dialog === "rename" && <Rename audio={audio} onClose={close} />}

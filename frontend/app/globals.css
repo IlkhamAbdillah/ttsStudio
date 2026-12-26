@@ -89,3 +89,46 @@
     @apply font-sans;
   }
 }
+/* Two range inputs on one track: only their thumbs take the pointer. */
+.range-pair {
+  position: relative;
+  height: 1.5rem;
+}
+.range-pair input {
+  position: absolute;
+  inset: 0 -0.5rem; /* half a thumb, so thumb centres line up with the waveform */
+  width: calc(100% + 1rem);
+  margin: 0;
+  appearance: none;
+  background: none;
+  pointer-events: none;
+}
+.range-pair input::-webkit-slider-thumb {
+  appearance: none;
+  pointer-events: auto;
+  width: 1rem;
+  height: 1.5rem;
+  border: 2px solid var(--background);
+  border-radius: 0.375rem;
+  background: var(--primary);
+  cursor: ew-resize;
+}
+.range-pair input::-moz-range-thumb {
+  pointer-events: auto;
+  box-sizing: border-box;
+  width: 1rem;
+  height: 1.5rem;
+  border: 2px solid var(--background);
+  border-radius: 0.375rem;
+  background: var(--primary);
+  cursor: ew-resize;
+}
+.range-pair input:focus-visible {
+  outline: none;
+}
+.range-pair input:focus-visible::-webkit-slider-thumb {
+  outline: 2px solid var(--ring);
+}
+.range-pair input:focus-visible::-moz-range-thumb {
+  outline: 2px solid var(--ring);
+}

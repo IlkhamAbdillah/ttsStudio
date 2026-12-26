@@ -241,7 +241,7 @@ function OutputFolder({ settings }: { settings: Settings }) {
     if (!result) return;
     setFolder(result.output_folder.display_path);
     setLeft(result.moved?.left_behind ?? []);
-    refresh("/settings", "/projects", "/audio", "/status", "/jobs");
+    refresh("/settings", "/projects", "/audio", "/status", "/jobs", "/sounds");
   };
   return (
     <Panel title="Output folder">
@@ -253,8 +253,8 @@ function OutputFolder({ settings }: { settings: Settings }) {
         }}
       >
         <Field
-          label="Save projects and audio in"
-          hint="Each project gets its own folder here. Existing projects are moved when you save. Under WSL you can paste a Windows path, such as C:\Users\me\Documents\Audio."
+          label="Save everything in"
+          hint="Holds the folders projects, sfx and background. Existing files are moved when you save. Under WSL you can paste a Windows path, such as C:\Users\me\Documents\Audio."
           error={current.available ? undefined : "This folder is not available. Reconnect the drive or restore the folder."}
         >
           <Input className="font-mono text-xs" required maxLength={500} spellCheck={false} value={folder} onChange={(e) => setFolder(e.target.value)} />

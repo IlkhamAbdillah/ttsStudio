@@ -97,6 +97,28 @@ voice batch --resume job_1234567890ab
 | `voice inspect REF` | metadata plus an integrity check. `REF` is an audio id, `PROJECT/SCENE` or a file path |
 | `voice export REF [--format mp3\|wav] [--to PATH] [--bitrate 192] [--overwrite]` | export or copy |
 
+## Sound effects and background music
+
+```bash
+voice sfx list [--search "door bell"] --json      # `path` is the absolute path of each file
+voice sfx add ~/Downloads/whoosh.wav [--name NAME] [--description "Fast transition"] [--overwrite]
+voice music list --json
+voice music add ~/Music/calm.mp3 --description "Calm piano, good for introductions"
+```
+
+Files are `.wav`, `.mp3`, `.flac` or `.ogg`, up to 300 MB. Search looks at names and descriptions. Files copied into the `sfx` and `background` folders by hand appear too, including those in subfolders.
+
+## `voice edit`
+
+```bash
+voice edit science/intro --project science --name intro_short --start 0:01.2 --end 0:08 --fade-out 1
+voice edit "music:calm.mp3" --project science --name music_intro --end 20 --fade-in 2 --fade-out 3 --volume 40
+```
+
+The source is an audio id, `PROJECT/SCENE`, the path of a generated file, `sfx:FILE` or `music:FILE`. It is never changed. Times are seconds (`83.5`) or `m:ss.mmm`. Volume is a percentage from 1 to 400.
+
+The result is a WAV file in the project, with the sample rate and channels of the source. `--overwrite` replaces an earlier edit, never generated audio. If the volume is so high that audio is distorted, stderr says so and `edit.clipped_samples` is above 0. Editing is local and uses no quota.
+
 ## Voices and projects
 
 ```bash

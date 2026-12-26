@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import shutil
 import sys
 from collections.abc import Iterator
@@ -31,6 +32,10 @@ voice_app = typer.Typer(no_args_is_help=True, help="Manage voice profiles.")
 project_app = typer.Typer(no_args_is_help=True, help="Manage projects.")
 app.add_typer(voice_app, name="voice")
 app.add_typer(project_app, name="project")
+sfx_app = typer.Typer(no_args_is_help=True, help="Sound effects you have stored.")
+music_app = typer.Typer(no_args_is_help=True, help="Background music you have stored.")
+app.add_typer(sfx_app, name="sfx")
+app.add_typer(music_app, name="music")
 
 Json = Annotated[bool, typer.Option("--json", help="Print one JSON object on stdout and nothing else.")]
 Overwrite = Annotated[bool, typer.Option("--overwrite", help="Replace existing successful audio.")]
@@ -199,7 +204,7 @@ def setup(
     output_folder: Annotated[
         str | None,
         typer.Option(
-            help="Folder for projects and audio. Existing projects are moved. '' restores the default."
+            help="Folder for projects, sfx and background music. Existing files are moved. '' restores the default."
         ),
     ] = None,
     as_json: Json = False,
@@ -248,7 +253,7 @@ def setup(
             f"Output folder: {settings['output_folder']['display_path']}",
         ]
         if moved:
-            lines.append(f"Moved {moved['projects']} projects ({moved['files']} files)")
+            lines.append(f"Moved {moved['files']} files, including {moved['projects']} projects")
             lines += [f"Could not delete the old copy: {path}" for path in moved["left_behind"]]
         if stored:
             place = "the OS keyring" if stored == "keyring" else settings["server"]["env_file"]
@@ -600,6 +605,124 @@ def export(
                 ) from None
             result = {**result, "output_path": str(target)}
         emit(as_json, result, result["output_path"])
+
+
+def seconds(value: str | None) -> float | None:
+    """'83.5', '1:23.5' or '0:01:23.5'."""
+    if value is None:
+        return None
+    parts = value.strip().split(":")
+    try:
+        numbers = [float(p) for p in parts]
+        if len(parts) > 3 or any(not re.fullmatch(r"\d+(\.\d+)?", p) for p in parts):
+            raise ValueError
+        if any("." in p for p in parts[:-1]) or any(n >= 60 for n in numbers[1:]):
+            raise ValueError
+    except ValueError:
+        raise StudioError(
+            f"{value!r} is not a time.",
+            code="validation_error",
+            hint="Use seconds (83.5) or m:ss.mmm (1:23.500).",
+        ) from None
+    return sum(n * 60**i for i, n in enumerate(reversed(numbers)))
+
+
+@app.command()
+def edit(
+    source: Annotated[
+        str, typer.Argument(help="Audio id, PROJECT/SCENE, path of a generated file, sfx:FILE or music:FILE.")
+    ],
+    project: Annotated[str, typer.Option("--project", "-p", help="Project to save the result in.")],
+    name: Annotated[str, typer.Option("--name", "-n", help="File name of the result; .wav is added.")],
+    start: Annotated[str, typer.Option(help="Start time: 83.5 or 1:23.500.")] = "0",
+    end: Annotated[str | None, typer.Option(help="End time; default is the end of the audio.")] = None,
+    fade_in: Annotated[float, typer.Option(help="Seconds.")] = 0,
+    fade_out: Annotated[float, typer.Option(help="Seconds.")] = 0,
+    volume: Annotated[float, typer.Option(help="Percent, 1 to 400. 100 keeps the volume.")] = 100,
+    overwrite: Annotated[bool, typer.Option("--overwrite", help="Replace an earlier edit.")] = False,
+    as_json: Json = False,
+) -> None:
+    """Cut, fade or change the volume, and save a new file in a project. Uses no quota."""
+    body = {
+        "source": source if source.startswith(("sfx:", "music:")) else resolve_ref(source),
+        "project_id": project,
+        "filename": name if name.lower().endswith(".wav") else f"{name}.wav",
+        "start_seconds": seconds(start),
+        "end_seconds": seconds(end),
+        "fade_in_seconds": fade_in,
+        "fade_out_seconds": fade_out,
+        "volume_percent": volume,
+        "overwrite": overwrite,
+    }
+    with session(as_json) as client:
+        audio = client.post("/edits", body)
+        if clipped := audio["edit"]["clipped_samples"]:
+            note(f"Warning: {clipped} samples were too loud and are distorted. Lower --volume.")
+        emit(as_json, {"outputs": [audio["output_path"]], "audio": audio}, audio["output_path"])
+
+
+# -- sound effects and music ----------------------------------------------------------------
+
+
+def sound_list(kind: str, search: str | None, as_json: bool) -> None:
+    with session(as_json) as client:
+        data = client.get(f"/sounds/{kind}", search=search)
+        columns = {
+            "name": "NAME",
+            "duration_seconds": "SECONDS",
+            "description": "DESCRIPTION",
+            "path": "PATH",
+        }
+        emit(as_json, data, f"{data['folder']}\n{table(data['items'], columns)}")
+
+
+def sound_add(
+    kind: str, file: Path, name: str | None, description: str, overwrite: bool, as_json: bool
+) -> None:
+    try:
+        content = file.expanduser().read_bytes()
+    except OSError as exc:
+        raise StudioError(f"Cannot read {str(file)!r}: {exc.strerror}.", code="validation_error") from None
+    params = {"name": name or file.name, "description": description, "overwrite": overwrite}
+    with session(as_json) as client:
+        made = client.request("PUT", f"/sounds/{kind}/file", params=params, content=content)
+        emit(as_json, {"sound": made}, made["path"])
+
+
+Search = Annotated[str | None, typer.Option(help="Words in the file name or description.")]
+SoundFile = Annotated[Path, typer.Argument(help="A .wav, .mp3, .flac or .ogg file to copy in.")]
+SoundNameOption = Annotated[str | None, typer.Option("--name", help="Store under another file name.")]
+SoundNote = Annotated[str, typer.Option(help="What it sounds like, to find it later.")]
+
+
+@sfx_app.command("list")
+def sfx_list(search: Search = None, as_json: Json = False) -> None:
+    """List stored sound effects with their paths."""
+    sound_list("sfx", search, as_json)
+
+
+@sfx_app.command("add")
+def sfx_add(
+    file: SoundFile, name: SoundNameOption = None, description: SoundNote = "", overwrite: Overwrite = False,
+    as_json: Json = False,
+) -> None:  # fmt: skip
+    """Copy a sound effect into the library."""
+    sound_add("sfx", file, name, description, overwrite, as_json)
+
+
+@music_app.command("list")
+def music_list(search: Search = None, as_json: Json = False) -> None:
+    """List stored background music with its paths."""
+    sound_list("music", search, as_json)
+
+
+@music_app.command("add")
+def music_add(
+    file: SoundFile, name: SoundNameOption = None, description: SoundNote = "", overwrite: Overwrite = False,
+    as_json: Json = False,
+) -> None:  # fmt: skip
+    """Copy background music into the library."""
+    sound_add("music", file, name, description, overwrite, as_json)
 
 
 # -- voice profiles -----------------------------------------------------------------------

@@ -23,7 +23,7 @@ function ensureSession() {
   return session;
 }
 
-export async function api<T>(path: string, init: { method?: string; body?: unknown } = {}): Promise<T> {
+export async function api<T>(path: string, init: { method?: string; body?: unknown; file?: Blob } = {}): Promise<T> {
   const method = init.method ?? (init.body === undefined ? "GET" : "POST");
   if (method !== "GET") await ensureSession();
   const send = () =>
@@ -31,7 +31,7 @@ export async function api<T>(path: string, init: { method?: string; body?: unkno
       method,
       credentials: "same-origin",
       headers: init.body === undefined ? undefined : { "Content-Type": "application/json" },
-      body: init.body === undefined ? undefined : JSON.stringify(init.body),
+      body: init.file ?? (init.body === undefined ? undefined : JSON.stringify(init.body)),
     });
   let response: Response;
   try {
@@ -74,6 +74,8 @@ export function problemOf(error: unknown): ApiProblem {
 
 export const fileUrl = (id: string, format: "wav" | "mp3" = "wav", download = false) =>
   `${BASE}/audio/${id}/file${query({ format, download: download || undefined })}`;
+export const soundUrl = (kind: SoundKind, name: string, download = false) =>
+  `${BASE}/sounds/${kind}/file${query({ name, download: download || undefined })}`;
 export const sampleUrl = (voiceId: string) => `${BASE}/voices/${voiceId}/sample`;
 
 export type Pace = "slow" | "normal" | "fast";
@@ -139,8 +141,8 @@ export type Audio = {
   project_id: string;
   filename: string;
   transcript: string;
-  language: string;
-  model: string;
+  language: string | null;
+  model: string | null;
   provider_voice_id: string | null;
   voice_profile: { id: string; name: string } | null;
   dialogue: { speaker: string; text: string }[] | null;
@@ -156,7 +158,32 @@ export type Audio = {
   mp3_path: string | null;
   file_exists: boolean;
   sha256: string;
+  edit?: {
+    source: string;
+    start_seconds: number;
+    end_seconds: number;
+    fade_in_seconds: number;
+    fade_out_seconds: number;
+    volume_percent: number;
+    clipped_samples: number;
+    transcript_may_be_incomplete: boolean;
+  };
 };
+export type SoundKind = "sfx" | "music";
+export type Sound = {
+  ref: string;
+  kind: SoundKind;
+  name: string;
+  description: string;
+  path: string;
+  readable: boolean;
+  duration_seconds: number | null;
+  sample_rate: number | null;
+  channels: number | null;
+  file_size_bytes: number;
+  modified_at: string;
+};
+export type Sounds = { kind: SoundKind; folder: string; display_folder: string; total: number; items: Sound[] };
 export type AudioPage = { total: number; items: Audio[] };
 export type JobStatus = "queued" | "running" | "completed" | "partial" | "failed" | "cancelled" | "interrupted";
 export type SceneStatus = "pending" | "running" | "succeeded" | "skipped" | "failed" | "cancelled";

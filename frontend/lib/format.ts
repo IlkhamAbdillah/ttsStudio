@@ -26,3 +26,21 @@ export function when(iso: string) {
   if (minutes < 60 * 24) return `${Math.round(minutes / 60)} h ago`;
   return date.toLocaleDateString("en-US", { day: "numeric", month: "short", year: "numeric" });
 }
+
+/** 83.5 -> "1:23.500", precise enough to cut audio with. */
+export function timestamp(seconds: number) {
+  const ms = Math.max(0, Math.round(seconds * 1000));
+  const h = Math.floor(ms / 3_600_000);
+  const m = Math.floor((ms % 3_600_000) / 60_000);
+  const s = ((ms % 60_000) / 1000).toFixed(3).padStart(6, "0");
+  return h ? `${h}:${String(m).padStart(2, "0")}:${s}` : `${m}:${s}`;
+}
+
+/** Reads "83.5", "1:23.5" or "1:02:03.5"; null when it is not a time. */
+export function parseTimestamp(text: string): number | null {
+  const parts = text.trim().replace(",", ".").split(":");
+  if (parts.length > 3 || !parts.every((p, i) => (i === parts.length - 1 ? /^\d+(\.\d*)?$/ : /^\d+$/).test(p))) return null;
+  const numbers = parts.map(Number);
+  if (numbers.slice(1).some((n) => n >= 60)) return null;
+  return numbers.reduce((total, n) => total * 60 + n, 0);
+}

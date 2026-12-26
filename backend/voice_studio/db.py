@@ -133,10 +133,20 @@ class Setting(Base):
     value: Mapped[Any] = mapped_column(JSON)
 
 
+class SoundNote(Base):
+    """A description of a file in the sound effects or music folder."""
+
+    __tablename__ = "sound_notes"
+    kind: Mapped[str] = mapped_column(String(10), primary_key=True)
+    name: Mapped[str] = mapped_column(String(500), primary_key=True)
+    description: Mapped[str] = mapped_column(Text)
+
+
 # Each entry upgrades the schema by one version. Never edit a released entry;
 # append a new one (for example an ALTER TABLE) instead.
 MIGRATIONS: list[Callable[[Connection], None]] = [
     lambda conn: Base.metadata.create_all(conn),
+    lambda conn: SoundNote.__table__.create(conn, checkfirst=True),
 ]
 
 

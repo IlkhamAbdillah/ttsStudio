@@ -36,6 +36,24 @@ test("README screenshots", async ({ page }) => {
   await page.evaluate(() => window.scrollTo(0, 0));
   await shot("generate");
 
+  const clips = await (await page.request.get("/api/v1/audio?project_id=photosynthesis")).json();
+  const file = async (id: string) => (await page.request.get(`/api/v1/audio/${id}/file`)).body();
+  await page.goto("/sfx");
+  await page.getByLabel("Audio files").setInputFiles([
+    { name: "leaves-rustling.wav", mimeType: "audio/wav", buffer: await file(clips.items[0].id) },
+    { name: "whoosh.wav", mimeType: "audio/wav", buffer: await file(clips.items[1].id) },
+  ]);
+  await expect(page.getByText("2 files added")).toBeVisible();
+  await expect(page.getByText("2 files added")).toBeHidden({ timeout: 10_000 });
+  await shot("sound-effects");
+
+  await page.goto(`/editor?source=${clips.items[3].id}`);
+  await page.getByRole("textbox", { name: "Start time" }).fill("1.2");
+  await page.getByRole("textbox", { name: "End time" }).fill("6.4");
+  await page.getByLabel("Fade in").fill("0.8");
+  await page.getByLabel("Fade out").fill("1.5");
+  await shot("editor");
+
   for (const [name, url] of Object.entries({ overview: "/", voices: "/voices", library: "/library" })) {
     await page.goto(url);
     await shot(name);

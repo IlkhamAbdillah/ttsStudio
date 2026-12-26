@@ -61,7 +61,7 @@ Copy `.env.example` to `.env`, or let `voice setup` and the Settings page write 
 | `VOICE_GOOGLE_AUTH_MODE` | `auto` | `auto`, `api_key` or `adc` |
 | `VOICE_PORT` | `8765` | server port |
 | `VOICE_HOST` | `127.0.0.1` | loopback addresses only; anything else is refused |
-| `VOICE_DATA_ROOT` | `<repo>/data` | database, previews, access token and, unless you chose another output folder, projects |
+| `VOICE_DATA_ROOT` | `<repo>/data` | database, previews, access token and, unless you chose another output folder, projects and sounds |
 | `VOICE_MODELS` | the two Gemini 3.8 TTS models | comma-separated model ids to offer |
 | `VOICE_DEV_ORIGINS` | | extra localhost origins, for `next dev` |
 | `VOICE_LOG_LEVEL` | `INFO` | server log level (the CLI uses `WARNING` unless set) |
@@ -70,14 +70,14 @@ Copy `.env.example` to `.env`, or let `voice setup` and the Settings page write 
 
 ### Output folder
 
-Projects and audio can live outside the data directory. Choose the folder in **Settings**, or run:
+Projects, sound effects and background music can live outside the data directory. Choose the folder in **Settings**, or run:
 
 ```bash
 voice setup --output-folder 'C:\Users\me\Documents\Audio'   # WSL accepts Windows paths; use single quotes
 voice setup --output-folder ''                               # back to the default
 ```
 
-Existing projects are copied, checked and then removed from the old folder. The choice is stored in the database and works immediately, without a restart. The database itself stays in the data directory, because SQLite can be damaged on `/mnt/c` or in a folder that OneDrive synchronises.
+The folder will contain `projects`, `sfx` and `background`. Existing files are copied, checked and then removed from the old folder. The choice is stored in the database and works immediately, without a restart. The database itself stays in the data directory, because SQLite can be damaged on `/mnt/c` or in a folder that OneDrive synchronises.
 
 ## Update, back up, remove
 

@@ -9,6 +9,7 @@ import { clock } from "@/lib/format";
 const BARS = 120;
 const peaksCache = new Map<string, number[]>();
 let playing: HTMLAudioElement | null = null; // only one player sounds at a time
+export const stopOtherPlayer = () => playing?.pause();
 
 async function loadPeaks(src: string): Promise<number[]> {
   const cached = peaksCache.get(src);

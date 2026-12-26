@@ -26,7 +26,7 @@ Generation is asynchronous: the reply is `202` with a job. Poll `GET /jobs/{id}`
 | 401 | `unauthorized` |
 | 404 | `not_found` |
 | 409 | `output_exists`, `already_running`, `conflict`, `capability_unavailable`, `nothing_to_resume`, `not_running` |
-| 413, 421 | `payload_too_large` (4 MB), `invalid_host` |
+| 413, 421 | `payload_too_large` (4 MB, or 300 MB for sound files), `invalid_host` |
 | 422 | `validation_error`, `invalid_scenes`, `invalid_voice`, `invalid_model`, `voice_language_mismatch`, `unsafe_path`, `confirmation_required` |
 | 429 | `rate_limited` |
 | 502, 504 | `authentication_failed`, `permission_denied`, `provider_rejected_request`, `provider_unavailable`, `no_audio_returned`, `invalid_audio`, `timeout` |
@@ -64,7 +64,11 @@ Failures during generation appear in the job, as `scenes[].error`, in the same f
 | `GET, PATCH, DELETE /audio/{id}` | metadata, rename, delete |
 | `GET /audio/{id}/file?format=wav\|mp3&download=` | the file |
 | `POST /audio/{id}/export`, `GET /audio/{id}/verify` | make an MP3; check integrity |
-| `GET, PATCH /settings` | preferences; server settings need a restart. `output_folder` moves all projects and answers when that is done |
+| `POST /edits` | cut, fade, change volume: `{source, start_seconds, end_seconds, fade_in_seconds, fade_out_seconds, volume_percent, project_id, filename, overwrite}` |
+| `GET /sounds/{sfx\|music}?search=` | stored files with absolute paths |
+| `PUT /sounds/{kind}/file?name=&description=&overwrite=` | add a file; the body is the file, up to 300 MB |
+| `GET, PATCH, DELETE /sounds/{kind}/file?name=` | play or download, rename or describe (`{new_name, description}`), delete |
+| `GET, PATCH /settings` | preferences; server settings need a restart. `output_folder` moves all projects and sounds, and answers when that is done |
 | `PUT, DELETE /settings/credentials` | write-only: the key is never returned |
 
 ## Job states

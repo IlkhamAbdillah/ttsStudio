@@ -281,7 +281,7 @@ class Engine:
         self, kind: str, project_id: str, requests: list[dict[str, Any]], overwrite: bool
     ) -> dict[str, Any]:
         self._require_credentials()
-        self.projects.layout.require_projects_root()  # before any quota is used
+        self.projects.layout.require_available()  # before any quota is used
         key = fingerprint(
             [
                 project_id,

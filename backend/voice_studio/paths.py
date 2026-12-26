@@ -1,13 +1,15 @@
 """Path safety and on-disk layout.
 
 <data_root>/voice_studio.db
-<projects_root>/<project>/project.json
-<projects_root>/<project>/{audio,originals,metadata,scripts}/
 <data_root>/previews/   <data_root>/voice_samples/   <data_root>/.runtime/
 
-projects_root is <data_root>/projects unless the user chose an output folder.
-The database always stays in data_root: SQLite is not safe on Windows drives
-mounted in WSL, or in folders that a cloud service synchronises.
+<base>/projects/<project>/project.json
+<base>/projects/<project>/{audio,originals,metadata,scripts}/
+<base>/sfx/   <base>/background/
+
+base is data_root unless the user chose an output folder. The database always
+stays in data_root: SQLite is not safe on Windows drives mounted in WSL, or in
+folders that a cloud service synchronises.
 """
 
 from __future__ import annotations
@@ -16,6 +18,7 @@ import json
 import os
 import re
 import tempfile
+import threading
 import time
 import unicodedata
 from pathlib import Path
@@ -113,23 +116,36 @@ def write_json_atomic(path: Path, payload: Any) -> None:
     write_atomic(path, (json.dumps(payload, ensure_ascii=False, indent=2) + "\n").encode())
 
 
+SOUND_FOLDERS = {"sfx": "sfx", "music": "background"}
+
+
 class Layout:
     def __init__(self, data_root: Path) -> None:
         self.root = data_root
-        self.default_projects_root = data_root / "projects"
-        self.projects_root = self.default_projects_root
+        self.base = data_root
+        # Held while files are published outside a job, and while the output folder moves.
+        self.changing = threading.RLock()
+
+    @property
+    def projects_root(self) -> Path:
+        return self.base / "projects"
+
+    def sounds(self, kind: str) -> Path:
+        return self.base / SOUND_FOLDERS[kind]
 
     def ensure(self) -> None:
         for name in ("previews", "voice_samples", ".runtime"):
             (self.root / name).mkdir(parents=True, exist_ok=True)
 
-    def require_projects_root(self) -> None:
+    def ensure_base(self) -> None:
+        for name in ("projects", *SOUND_FOLDERS.values()):
+            (self.base / name).mkdir(parents=True, exist_ok=True)
+
+    def require_available(self) -> None:
         """Never recreate a chosen folder: a missing one usually means a drive that is not connected."""
-        if self.projects_root == self.default_projects_root:
-            self.projects_root.mkdir(parents=True, exist_ok=True)
-        elif not self.projects_root.is_dir():
+        if self.base != self.root and not self.base.is_dir():
             raise StudioError(
-                f"The output folder {self.projects_root} is not available.",
+                f"The output folder {self.base} is not available.",
                 code="output_folder_missing",
                 hint="Reconnect the drive or restore the folder, then try again.",
             )
@@ -138,7 +154,7 @@ class Layout:
         return safe_join(self.projects_root, validate_id(project_id, "project id"))
 
     def ensure_project(self, project_id: str) -> Path:
-        self.require_projects_root()
+        self.require_available()
         path = self.project(project_id)
         for name in ("audio", "originals", "metadata", "scripts"):
             (path / name).mkdir(parents=True, exist_ok=True)

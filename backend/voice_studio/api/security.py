@@ -23,6 +23,7 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 COOKIE = "voice_studio_session"
 MAX_BODY = 4 * 1024 * 1024
+MAX_UPLOAD = 300 * 1024 * 1024  # sound effects and music files
 SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
 LOOPBACK_NAMES = {"127.0.0.1", "localhost", "[::1]"}
 CSP = (
@@ -87,6 +88,8 @@ class LocalGuard:
             return await self.app(scope, receive, send)
         request = Request(scope)
         response: JSONResponse | None = None
+        upload = request.method == "PUT" and scope["path"].startswith("/api/v1/sounds/")
+        limit = MAX_UPLOAD if upload else MAX_BODY
         if _host_name(request.headers.get("host", "")) not in LOOPBACK_NAMES:
             response = _error(421, "invalid_host", "AI Voice Studio only answers on localhost.")
         elif request.method not in SAFE_METHODS and not self._authorised(request):
@@ -96,8 +99,10 @@ class LocalGuard:
                 "This request needs the local API token.",
                 "Send 'Authorization: Bearer <token>' with the token stored in <data root>/.runtime/token.",
             )
-        elif (length := request.headers.get("content-length", "0")).isdigit() and int(length) > MAX_BODY:
-            response = _error(413, "payload_too_large", f"The request is larger than {MAX_BODY} bytes.")
+        elif (length := request.headers.get("content-length", "0")).isdigit() and int(length) > limit:
+            response = _error(
+                413, "payload_too_large", f"The request is larger than {limit // 1024 // 1024} MB."
+            )
         if response is not None:
             return await response(scope, receive, send)
 
@@ -108,7 +113,7 @@ class LocalGuard:
             nonlocal received, too_large
             message = await receive()
             received += len(message.get("body", b""))
-            if received > MAX_BODY:  # chunked uploads carry no content-length
+            if received > limit:  # chunked uploads carry no content-length
                 too_large = True
                 return {"type": "http.request", "body": b"", "more_body": False}
             return message

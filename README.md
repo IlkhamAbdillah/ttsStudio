@@ -1,6 +1,6 @@
 # AI Voice Studio
 
-AI Voice Studio turns scripts into narration on your own computer, using Google's Gemini text-to-speech models. It is made for educational videos in English and Indonesian.
+AI Voice Studio turns scripts into narration on your own computer, using Google's Gemini text-to-speech models. It is made for educational videos in English and Indonesian. It also keeps your sound effects and background music in one place, and has a simple audio editor.
 
 You can use it in three ways: a web dashboard for people, a `voice` command for Claude Code and other coding agents, and a REST API for everything else. All three share the same backend, voices and project files.
 
@@ -37,6 +37,14 @@ An educational video needs many short narration clips, not one long recording. M
 
 ![Audio library with search, filters and waveforms](docs/images/library.png)
 
+**Audio editor:** cut a clip, add fades and set the volume.
+
+![Audio editor with a waveform, start and end sliders, fades and volume](docs/images/editor.png)
+
+**Sound effects and background music:** store files once and reuse them.
+
+![Sound effects page with two stored files](docs/images/sound-effects.png)
+
 ## Main features
 
 - **English and Indonesian narration**, with control over style and pace, and inline sounds such as `<short pause>` and `<laugh>`.
@@ -44,6 +52,8 @@ An educational video needs many short narration clips, not one long recording. M
 - **Batch generation** from JSON. Batches can be checked first, stopped, resumed, or run again for selected scenes.
 - **Dialogue** between two or more speakers in one audio file.
 - **Projects and scripts**, including import of `.txt`, `.md` and `.json` files.
+- **Sound effects and background music** folders. Add files in the dashboard or just copy them in; Claude can search them and use them directly.
+- **Audio editor** to cut by slider or timestamp, fade in and out, change the volume and save a new file in a project. The original is not changed.
 - **WAV by default, MP3 when you want it.** Google's original audio is kept whenever the output is converted or joined.
 - **Safe by default.** Existing audio is not replaced unless you ask, and new audio is checked before it is saved.
 - **Built for agents**, with JSON output, absolute file paths and clear exit codes.
@@ -78,24 +88,24 @@ ttsStudio/
 └── data/           your projects and audio (not tracked by Git)
 ```
 
-### Where generated audio is saved
+### Where files are saved
 
-Each project has its own folder. By default it is in `data/projects/`. To save somewhere else, open **Settings**, enter a folder under **Output folder** and select **Save and move files**. Existing projects move with it. Under WSL you can paste a Windows path such as `C:\Users\me\Documents\Audio`.
+Everything you make or add is in one **output folder**, with subfolders for projects, sound effects and background music. By default it is `data/`. To use another folder, open **Settings**, enter it under **Output folder** and select **Save and move files**. Existing files move with it. Under WSL you can paste a Windows path such as `C:\Users\me\Documents\Audio`.
 
 ```text
-data/
-├── projects/                   the output folder; can be moved
+output folder/
+├── projects/
 │   └── science-education/
-│       ├── audio/          finished WAV files, and MP3 files if you made any
+│       ├── audio/          finished and edited WAV files, and MP3 files if you made any
 │       ├── metadata/       one JSON file per clip: text, voice, model, format, usage
 │       ├── originals/      Google's original audio, if the output was converted or joined
 │       ├── scripts/        imported scripts
 │       └── project.json    scenes in order, with their files
-├── previews/               short voice previews, not part of any project
-└── voice_studio.db         index of projects, voices and jobs
+├── sfx/                    your sound effects
+└── background/             your background music
 ```
 
-For example, scene `scene_001` is saved as `data/projects/science-education/audio/scene_001.wav`. The database and previews always stay in `data/`.
+For example, scene `scene_001` is saved as `projects/science-education/audio/scene_001.wav`. The database and voice previews always stay in `data/`.
 
 ## How to use it
 
@@ -122,6 +132,8 @@ Generating audio uses your Google quota and may cost money. See [Google credenti
 1. Open **Generate**, write the text and choose a voice.
 2. Choose a project and select **Generate audio**.
 3. Play or download the result, or find it later in **Audio library**.
+
+To shorten or fade a clip, select the scissors next to it, or open **Audio editor**. To store reusable sounds, open **Sound effects** or **Background music**.
 
 For a whole script, open **Batch** and select **Load example** to see the format.
 
@@ -150,6 +162,11 @@ voice batch shared/examples/science-education.json --create-project --json
 
 # Retry only the scenes that failed, using the job id from the batch result
 voice batch --resume JOB_ID --json
+
+# Find a stored sound, then cut, fade and save it in a project
+voice sfx list --search whoosh --json
+voice edit "sfx:whoosh.wav" --project science-education --name whoosh_short \
+  --start 0:00.2 --end 0:01.5 --fade-out 0.3 --volume 80 --json
 
 # Make an MP3 from existing audio
 voice export science-education/scene_001

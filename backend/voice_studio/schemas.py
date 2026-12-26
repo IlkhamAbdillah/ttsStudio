@@ -233,6 +233,27 @@ class ExportRequest(Strict):
     bitrate_kbps: Literal[96, 128, 192, 256, 320] = 192
 
 
+class SoundUpdate(Strict):
+    new_name: Annotated[str, Field(min_length=1, max_length=200)] | None = None
+    description: Annotated[str, Field(max_length=1000)] | None = None
+
+
+class EditRequest(Strict):
+    source: Annotated[str, Field(min_length=1, max_length=1000)] = Field(
+        description="An audio id, PROJECT/SCENE, sfx:FILE or music:FILE."
+    )
+    start_seconds: Annotated[float, Field(ge=0, allow_inf_nan=False)] = 0
+    end_seconds: Annotated[float, Field(gt=0, allow_inf_nan=False)] | None = Field(
+        None, description="Null means the end of the audio."
+    )
+    fade_in_seconds: Annotated[float, Field(ge=0, allow_inf_nan=False)] = 0
+    fade_out_seconds: Annotated[float, Field(ge=0, allow_inf_nan=False)] = 0
+    volume_percent: Annotated[float, Field(ge=1, le=400)] = Field(100, description="100 keeps the volume.")
+    project_id: Id
+    filename: Annotated[str, Field(max_length=104)]
+    overwrite: bool = Field(False, description="Replace an earlier edit. Generated audio is never replaced.")
+
+
 class SettingsUpdate(Strict):
     default_model: ModelId | None = None
     default_language: Language | None = None
@@ -250,7 +271,7 @@ class SettingsUpdate(Strict):
     dialogue_gap_ms: Annotated[int, Field(ge=0, le=5000)] | None = None
     output_folder: Annotated[str, Field(max_length=500)] | None = Field(
         None,
-        description="Where project folders are kept. Existing ones are moved. Null or empty restores the default. "
+        description="Holds the folders projects, sfx and background. Existing files are moved. Null or empty restores the default. "
         "Under WSL, Windows paths such as C:\\Audio are accepted.",
     )
     # Stored in .env; server fields need a restart.

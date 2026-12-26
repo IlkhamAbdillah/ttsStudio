@@ -6,7 +6,6 @@ import logging
 import threading
 import time
 from collections.abc import Callable
-from pathlib import Path
 from typing import Any
 
 from .. import __version__
@@ -19,12 +18,14 @@ from ..paths import Layout, safe_join, write_atomic, write_json_atomic
 from ..providers.base import SpeechRequest, SpeechTurn, TTSProvider
 from ..providers.google import GoogleProvider
 from ..schemas import CredentialUpdate, PreviewRequest, SettingsUpdate, VoiceDesign
+from .editing import EditService
 from .engine import Engine
 from .library import LibraryService
 from .projects import ProjectService
-from .relocate import SETTING, display_folder, move_output_folder
+from .relocate import display_folder, move_output_folder, open_output_folder
 from .rendering import Renderer, effective_style, fingerprint, to_wav
 from .settings import ENV_FIELDS, SettingsService
+from .sounds import SoundService
 from .voices import VoiceService
 
 log = logging.getLogger(__name__)
@@ -60,13 +61,12 @@ class Studio:
         self._report: tuple[float, dict[str, Any]] | None = None
         self._preview_lock = threading.Lock()
         self.settings = SettingsService(self.db)
-        if folder := self.settings.raw(SETTING):
-            self.layout.projects_root = Path(folder)
-        else:
-            self.layout.require_projects_root()
+        open_output_folder(self.db, self.layout)
         self.projects = ProjectService(self.db, self.layout)
         self.voices = VoiceService(self.db, self.layout, lambda: self._provider)
         self.library = LibraryService(self.db, self.layout)
+        self.sounds = SoundService(self.db, self.layout)
+        self.edits = EditService(self.db, self.layout, self.library, self.sounds)
         self.renderer = Renderer(lambda: self._provider, backoff_base)
         self.engine = Engine(
             db=self.db,
@@ -232,10 +232,10 @@ class Studio:
                 "google_location": c.google_location,
             },
             "output_folder": {
-                "path": str(self.layout.projects_root),
-                "display_path": display_folder(self.layout.projects_root),
-                "is_default": self.layout.projects_root == self.layout.default_projects_root,
-                "available": self.layout.projects_root.is_dir(),
+                "path": str(self.layout.base),
+                "display_path": display_folder(self.layout.base),
+                "is_default": self.layout.base == self.layout.root,
+                "available": self.layout.base.is_dir(),
             },
             "server": {
                 "host": c.host,

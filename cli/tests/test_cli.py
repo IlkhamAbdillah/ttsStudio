@@ -176,4 +176,35 @@ def test_setup_output_folder(home, tmp_path):
     code, data, _ = run("setup", "--output-folder", str(folder), "--json")
     assert code == 0 and data["output_folder"] == str(folder) and data["moved"]["projects"] == 0
     code, data, _ = run("project", "create", "Demo", "--json")
-    assert code == 0 and (folder / "demo" / "project.json").is_file()
+    assert code == 0 and (folder / "projects" / "demo" / "project.json").is_file()
+
+
+def test_sounds_and_edit(home, tmp_path):
+    code, data, _ = run("generate", "Hello there", "--voice", "professor_alex", "--scene", "hi", "--json")
+    voice = data["outputs"][0]
+    code, data, _ = run("sfx", "add", voice, "--name", "ding dong.wav", "--description", "Doorbell", "--json")
+    assert code == 0 and Path(data["sound"]["path"]).is_file()
+    assert run("sfx", "add", voice, "--name", "ding dong.wav", "--json")[0] == 7
+    code, data, _ = run("sfx", "list", "--search", "doorbell", "--json")
+    assert [i["ref"] for i in data["items"]] == ["sfx:ding dong.wav"]
+    assert run("music", "list", "--json")[1]["total"] == 0
+    cut = [
+        "-p",
+        "default",
+        "--start",
+        "0:00.1",
+        "--end",
+        "0.4",
+        "--fade-out",
+        "0.1",
+        "--volume",
+        "50",
+        "--json",
+    ]
+    code, data, _ = run("edit", "sfx:ding dong.wav", "-n", "bell", *cut)
+    assert code == 0 and data["outputs"][0].endswith("/projects/default/audio/bell.wav")
+    assert data["audio"]["duration_seconds"] == 0.3
+    assert run("edit", voice, "-n", "bell", *cut)[0] == 7
+    assert run("edit", voice, "-n", "bell", "--overwrite", *cut)[0] == 0
+    assert run("edit", "default/hi", "-p", "default", "-n", "x", "--start", "1:75", "--json")[0] == 2
+    assert run("inspect", "default/edit_bell", "--json")[0] == 0

@@ -65,10 +65,21 @@ class Client:
         return url if same else None
 
     def request(
-        self, method: str, path: str, *, params: dict[str, Any] | None = None, body: Any = None
+        self,
+        method: str,
+        path: str,
+        *,
+        params: dict[str, Any] | None = None,
+        body: Any = None,
+        content: bytes | None = None,
     ) -> Any:
         params = {k: v for k, v in (params or {}).items() if v is not None}
-        options = {"params": params, "headers": self._headers, **({"json": body} if body is not None else {})}
+        options = {
+            "params": params,
+            "headers": self._headers,
+            **({"json": body} if body is not None else {}),
+            **({"content": content} if content is not None else {}),
+        }
         url = f"/api/v1{path}"
         try:
             if self._runner:

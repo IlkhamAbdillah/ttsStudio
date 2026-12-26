@@ -35,6 +35,12 @@ A profile fixes the provider voice id, languages, accent and character. Style an
 - Accent and character are notes for you. Google advises against putting permanent traits in the style, so they are stored but not sent.
 - Google detects the language from the text. The language you choose is used to check that the voice profile fits and is recorded in metadata; it is not sent.
 
+## Sounds and edits
+
+- **The `sfx` and `background` folders are the source of truth.** They are read on every request, so files copied in by hand appear. The database only stores descriptions.
+- **An edit is a normal entry in a project**, so it can be played, renamed, exported and found like generated audio. Its metadata has an `edit` block with the source and settings, and no usage, because nothing was generated. A cut keeps the full transcript of its source; `transcript_may_be_incomplete` marks that.
+- **Edits are exact to the sample.** An unchanged cut of 16-bit audio is identical to the original samples. Fades are linear. The dashboard preview uses the same calculation in the browser.
+
 ## Dialogue
 
 Two speakers with prebuilt voices are sent as one request. Google allows at most two, and no custom voices, so anything else is generated turn by turn and joined as decoded PCM frames with a configurable pause. The original turns are kept in `originals/`, and `turn_timings` records their exact positions. Native two-speaker audio has no timings, because Google reports none.
@@ -66,4 +72,4 @@ A new model with the same request format only needs `VOICE_MODELS`. A different 
 - Keys live in the environment, the OS keyring or `.env` (`0600`). Error messages are redacted.
 - Ids and file names are allow-listed, and resolved paths must stay inside the data directory or the output folder, including through symbolic links.
 - FFmpeg runs without a shell, with a time limit and only local file protocols.
-- Bodies are limited to 4 MB, scenes to 8,000 characters and batches to 500 scenes.
+- Bodies are limited to 4 MB (300 MB for sound files), scenes to 8,000 characters and batches to 500 scenes.
