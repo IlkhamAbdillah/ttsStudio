@@ -14,7 +14,15 @@ from sqlalchemy import func, or_, select
 from ..audio import AudioInfo, convert_wav, export_mp3, inspect_wav
 from ..db import AudioScene, Database, now_iso
 from ..errors import Conflict, NotFound, OutputExists, StudioError
-from ..paths import Layout, safe_join, temp_path, validate_filename, write_atomic, write_json_atomic
+from ..paths import (
+    Layout,
+    replace_file,
+    safe_join,
+    temp_path,
+    validate_filename,
+    write_atomic,
+    write_json_atomic,
+)
 from .projects import ProjectService, active_scene_ids, write_project_manifest
 from .rendering import Rendered
 
@@ -99,13 +107,14 @@ class LibraryService:
             row = s.get(AudioScene, ref)
             if row is None and os.path.isabs(ref):
                 path = Path(ref).resolve()
-                if path.is_relative_to(self.layout.root):
-                    parts = path.relative_to(self.layout.root).parts
-                    if len(parts) == 4 and parts[0] == "projects" and parts[2] == "audio":
-                        name = Path(parts[3]).with_suffix(".wav").name
+                root = self.layout.projects_root.resolve()
+                if path.is_relative_to(root):
+                    parts = path.relative_to(root).parts
+                    if len(parts) == 3 and parts[1] == "audio":
+                        name = Path(parts[2]).with_suffix(".wav").name
                         row = s.scalar(
                             select(AudioScene).where(
-                                AudioScene.project_id == parts[1], AudioScene.filename == name
+                                AudioScene.project_id == parts[0], AudioScene.filename == name
                             )
                         )
             elif row is None and ref.count("/") == 1:
@@ -176,7 +185,7 @@ class LibraryService:
                 converted = temp_path(target.parent, ".wav")
                 try:
                     info = convert_wav(tmp, converted, rate, channels)
-                    os.replace(converted, tmp)
+                    replace_file(converted, tmp)
                 finally:
                     converted.unlink(missing_ok=True)
                 operations.append("converted_with_ffmpeg")
@@ -220,7 +229,7 @@ class LibraryService:
                 for name, data in originals:
                     write_atomic(folder / name, data)
                 target.with_suffix(".mp3").unlink(missing_ok=True)
-                os.replace(tmp, target)
+                replace_file(tmp, target)
                 if stale is not None and stale != target:
                     stale.unlink(missing_ok=True)
                     stale.with_suffix(".mp3").unlink(missing_ok=True)
@@ -325,9 +334,9 @@ class LibraryService:
             new = self._audio(row)
             row.meta = {**row.meta, "output_path": str(new)}
             s.flush()
-            os.replace(old, new)
+            replace_file(old, new)
             if old.with_suffix(".mp3").is_file():
-                os.replace(old.with_suffix(".mp3"), new.with_suffix(".mp3"))
+                replace_file(old.with_suffix(".mp3"), new.with_suffix(".mp3"))
             write_json_atomic(self._sidecar(row), row.meta)
             write_project_manifest(s, self.layout, row.project_id)
         return self.get(audio_id)
@@ -359,7 +368,7 @@ class LibraryService:
         try:
             result = export_mp3(source, tmp, bitrate_kbps)
             os.chmod(tmp, 0o644)
-            os.replace(tmp, target)
+            replace_file(tmp, target)
         finally:
             tmp.unlink(missing_ok=True)
         export = {

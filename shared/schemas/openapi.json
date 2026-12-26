@@ -4745,6 +4745,19 @@
             ],
             "title": "Dialogue Gap Ms"
           },
+          "output_folder": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Output Folder",
+            "description": "Where project folders are kept. Existing ones are moved. Null or empty restores the default. Under WSL, Windows paths such as C:\\Audio are accepted."
+          },
           "auth_mode": {
             "anyOf": [
               {

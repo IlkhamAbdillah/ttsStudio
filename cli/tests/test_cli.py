@@ -169,3 +169,11 @@ def test_cli_uses_a_running_server_which_stops_cleanly(home, google, monkeypatch
         out, _ = server.communicate(timeout=20)
     assert out == b""
     assert not (home / "data" / ".runtime" / "server.json").exists()
+
+
+def test_setup_output_folder(home, tmp_path):
+    folder = tmp_path / "Audio Out"
+    code, data, _ = run("setup", "--output-folder", str(folder), "--json")
+    assert code == 0 and data["output_folder"] == str(folder) and data["moved"]["projects"] == 0
+    code, data, _ = run("project", "create", "Demo", "--json")
+    assert code == 0 and (folder / "demo" / "project.json").is_file()

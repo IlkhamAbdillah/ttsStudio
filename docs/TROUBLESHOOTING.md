@@ -15,6 +15,8 @@ Start with `voice doctor`. It names what is wrong and usually how to fix it.
 | `voice_language_mismatch` | Use a voice for that language, or add the language to the profile. |
 | `output_exists` | The scene changed since it was generated. Use `--overwrite`, or a new scene id. |
 | `already_running` | Another job has that scene. See `voice status`, then wait or `voice cancel JOB`. |
+| `output_folder_missing` | The drive or folder is not connected. Restore it, or check the path in Settings. |
+| `output_folder_failed` | Nothing was moved. Check free space and permissions, and close programs that have the files open. |
 | `port_in_use` | The server may already be running (`voice status`). Otherwise set `VOICE_PORT`. |
 | `tool_missing` | Install FFmpeg and make sure `ffmpeg` is on your `PATH`. |
 | `keyring_unavailable` | Normal on WSL and servers. Use `--storage env_file`. |
@@ -34,6 +36,6 @@ Start with `voice doctor`. It names what is wrong and usually how to fix it.
 
 **`python3 -m venv` fails on Debian or Ubuntu.** Run `sudo apt install python3-venv`.
 
-**Database errors on a network or `/mnt/c` drive.** SQLite needs a local file system. Set `VOICE_DATA_ROOT` to a local folder.
+**Database errors on a network or `/mnt/c` drive.** SQLite needs a local file system. Keep `VOICE_DATA_ROOT` in a local folder. Only the output folder may be on such a drive.
 
 **Still stuck?** Set `VOICE_LOG_LEVEL=DEBUG` and run again. Logs go to stderr. Read them before sharing: they contain no keys, but may contain project names.

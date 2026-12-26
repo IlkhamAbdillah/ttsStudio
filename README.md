@@ -80,11 +80,11 @@ ttsStudio/
 
 ### Where generated audio is saved
 
-Each project has its own folder in `data/projects/`:
+Each project has its own folder. By default it is in `data/projects/`. To save somewhere else, open **Settings**, enter a folder under **Output folder** and select **Save and move files**. Existing projects move with it. Under WSL you can paste a Windows path such as `C:\Users\me\Documents\Audio`.
 
 ```text
 data/
-├── projects/
+├── projects/                   the output folder; can be moved
 │   └── science-education/
 │       ├── audio/          finished WAV files, and MP3 files if you made any
 │       ├── metadata/       one JSON file per clip: text, voice, model, format, usage
@@ -95,7 +95,7 @@ data/
 └── voice_studio.db         index of projects, voices and jobs
 ```
 
-For example, scene `scene_001` is saved as `data/projects/science-education/audio/scene_001.wav`. Set `VOICE_DATA_ROOT` in `.env` to keep the data somewhere else.
+For example, scene `scene_001` is saved as `data/projects/science-education/audio/scene_001.wav`. The database and previews always stay in `data/`.
 
 ## How to use it
 

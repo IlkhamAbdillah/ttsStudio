@@ -6,6 +6,7 @@ import logging
 import threading
 import time
 from collections.abc import Callable
+from pathlib import Path
 from typing import Any
 
 from .. import __version__
@@ -21,6 +22,7 @@ from ..schemas import CredentialUpdate, PreviewRequest, SettingsUpdate, VoiceDes
 from .engine import Engine
 from .library import LibraryService
 from .projects import ProjectService
+from .relocate import SETTING, display_folder, move_output_folder
 from .rendering import Renderer, effective_style, fingerprint, to_wav
 from .settings import ENV_FIELDS, SettingsService
 from .voices import VoiceService
@@ -58,6 +60,10 @@ class Studio:
         self._report: tuple[float, dict[str, Any]] | None = None
         self._preview_lock = threading.Lock()
         self.settings = SettingsService(self.db)
+        if folder := self.settings.raw(SETTING):
+            self.layout.projects_root = Path(folder)
+        else:
+            self.layout.require_projects_root()
         self.projects = ProjectService(self.db, self.layout)
         self.voices = VoiceService(self.db, self.layout, lambda: self._provider)
         self.library = LibraryService(self.db, self.layout)
@@ -225,6 +231,12 @@ class Studio:
                 "google_project": c.google_project,
                 "google_location": c.google_location,
             },
+            "output_folder": {
+                "path": str(self.layout.projects_root),
+                "display_path": display_folder(self.layout.projects_root),
+                "is_default": self.layout.projects_root == self.layout.default_projects_root,
+                "available": self.layout.projects_root.is_dir(),
+            },
             "server": {
                 "host": c.host,
                 "port": c.port,
@@ -247,13 +259,16 @@ class Studio:
             ref = changes["default_voice_id"]
             language = self.voices.get(ref)["language"] if not ref.startswith("google:") else "en-US"
             self.voices.resolve(ref, language)
+        moved = None
+        if "output_folder" in changes:
+            moved = move_output_folder(self.db, self.layout, changes.pop("output_folder"))
         # Null clears an optional preference and is ignored for everything else.
         nullable = {"default_voice_id", "default_model", "google_project"}
         changes = {k: v for k, v in changes.items() if v is not None or k in nullable}
         restart = self.settings.update(self.config, changes)
         if changes.keys() & {"auth_mode", "google_project", "google_location"}:
             self._reload()
-        return {**self.settings_view(), "restart_required": restart}
+        return {**self.settings_view(), "restart_required": restart, "moved": moved}
 
     def set_credentials(self, data: CredentialUpdate) -> dict[str, Any]:
         stored = store_api_key(self.config, data.api_key, data.storage)

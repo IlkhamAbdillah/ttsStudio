@@ -196,9 +196,15 @@ def setup(
     ] = None,
     google_location: Annotated[str | None, typer.Option(help="Google Cloud location (TTS: global).")] = None,
     auth_mode: Annotated[str | None, typer.Option(help="auto, api_key or adc.")] = None,
+    output_folder: Annotated[
+        str | None,
+        typer.Option(
+            help="Folder for projects and audio. Existing projects are moved. '' restores the default."
+        ),
+    ] = None,
     as_json: Json = False,
 ) -> None:
-    """Prepare the data directory and store Google credentials.
+    """Prepare the data directory, choose the output folder and store Google credentials.
 
     Asks for an API key only in an interactive terminal; never when other options or --json are used.
     The key is never accepted as an argument, because arguments end up in shell history.
@@ -209,6 +215,7 @@ def setup(
             "google_project": google_project,
             "google_location": google_location,
             "auth_mode": auth_mode,
+            "output_folder": output_folder,
         }
         changes = {k: v for k, v in changes.items() if v is not None}
         settings = client.get("/settings")
@@ -218,9 +225,9 @@ def setup(
             note(f"Google credentials are {state}. Create a key at https://aistudio.google.com/apikey")
             key = typer.prompt("Gemini API key (hidden, Enter to skip)", default="", show_default=False, hide_input=True,
                                err=True).strip()  # fmt: skip
-        stored = None
+        stored = moved = None
         if changes:
-            client.request("PATCH", "/settings", body=changes)
+            moved = client.request("PATCH", "/settings", body=changes)["moved"]
         if key or api_key_stdin:
             stored = client.request(
                 "PUT", "/settings/credentials", body={"api_key": key, "storage": storage}
@@ -229,12 +236,20 @@ def setup(
         report = client.get("/capabilities", refresh=True) if settings["credentials"]["configured"] else None
         payload = {
             "data_root": settings["server"]["data_root"],
+            "output_folder": settings["output_folder"]["path"],
+            "moved": moved,
             "key_stored_in": stored,
             "credentials": settings["credentials"],
             "connected": bool(report and report["connected"]),
             "connection_error": report["error"] if report and not report["connected"] else None,
         }
-        lines = [f"Data directory: {payload['data_root']}"]
+        lines = [
+            f"Data directory: {payload['data_root']}",
+            f"Output folder: {settings['output_folder']['display_path']}",
+        ]
+        if moved:
+            lines.append(f"Moved {moved['projects']} projects ({moved['files']} files)")
+            lines += [f"Could not delete the old copy: {path}" for path in moved["left_behind"]]
         if stored:
             place = "the OS keyring" if stored == "keyring" else settings["server"]["env_file"]
             lines.append(f"API key stored in {place}")
@@ -279,8 +294,10 @@ def doctor(
             except ApiError as exc:
                 smoke = {"ok": False, "error": exc.error}
         data_root = Path(settings["server"]["data_root"])
+        folder = settings["output_folder"]
         checks = [
             {"name": "data directory", "ok": os.access(data_root, os.W_OK), "detail": str(data_root)},
+            {"name": "output folder", "ok": os.access(folder["path"], os.W_OK), "detail": folder["display_path"]},
             {"name": "ffmpeg", "ok": settings["ffmpeg_available"], "optional": True,
              "detail": "needed only for MP3 export and format conversion"},
             {"name": "dashboard", "ok": (client.config.frontend_dir / "index.html").is_file(), "optional": True,

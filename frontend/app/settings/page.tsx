@@ -231,6 +231,54 @@ function Preferences({ settings }: { settings: Settings }) {
   );
 }
 
+function OutputFolder({ settings }: { settings: Settings }) {
+  const current = settings.output_folder;
+  const [folder, setFolder] = useState(current.display_path);
+  const [left, setLeft] = useState<string[]>([]);
+  const { busy, run } = useAction();
+  const move = async (key: string, target: string | null) => {
+    const result = await run(key, () => api<Settings>("/settings", { method: "PATCH", body: { output_folder: target } }), "Output folder changed");
+    if (!result) return;
+    setFolder(result.output_folder.display_path);
+    setLeft(result.moved?.left_behind ?? []);
+    refresh("/settings", "/projects", "/audio", "/status", "/jobs");
+  };
+  return (
+    <Panel title="Output folder">
+      <form
+        className="grid gap-4"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void move("save", folder.trim());
+        }}
+      >
+        <Field
+          label="Save projects and audio in"
+          hint="Each project gets its own folder here. Existing projects are moved when you save. Under WSL you can paste a Windows path, such as C:\Users\me\Documents\Audio."
+          error={current.available ? undefined : "This folder is not available. Reconnect the drive or restore the folder."}
+        >
+          <Input className="font-mono text-xs" required maxLength={500} spellCheck={false} value={folder} onChange={(e) => setFolder(e.target.value)} />
+        </Field>
+        {left.length > 0 && (
+          <p role="status" className="rounded-md border border-primary/30 bg-primary/10 p-3 text-sm break-words">
+            Everything was moved, but these old copies could not be deleted: {left.join(", ")}
+          </p>
+        )}
+        <div className="flex flex-wrap gap-2">
+          <Button type="submit" disabled={busy !== null || !folder.trim() || folder.trim() === current.display_path}>
+            {busy === "save" && <Spinner />} Save and move files
+          </Button>
+          {!current.is_default && (
+            <Button type="button" variant="outline" disabled={busy !== null} onClick={() => void move("reset", null)}>
+              {busy === "reset" && <Spinner />} Move back to the default folder
+            </Button>
+          )}
+        </div>
+      </form>
+    </Panel>
+  );
+}
+
 function Server({ settings }: { settings: Settings }) {
   const [form, setForm] = useState({ port: String(settings.server.port), data_root: settings.server.data_root });
   const [restart, setRestart] = useState(false);
@@ -256,7 +304,7 @@ function Server({ settings }: { settings: Settings }) {
         <Field label="Port" hint={locked.includes("port") ? "Set by an environment variable." : undefined}>
           <Input type="number" min={1024} max={65535} required value={form.port} disabled={locked.includes("port")} onChange={(e) => setForm({ ...form, port: e.target.value })} />
         </Field>
-        <Field label="Data directory" hint={locked.includes("data_root") ? "Set by an environment variable." : "Existing files are not moved. Copy them yourself before restarting."}>
+        <Field label="App data directory" hint={locked.includes("data_root") ? "Set by an environment variable." : "Database and previews. Keep it on a local Linux, macOS or Windows drive, not in a synchronised folder. Files here are not moved for you."}>
           <Input className="font-mono text-xs" required value={form.data_root} disabled={locked.includes("data_root")} onChange={(e) => setForm({ ...form, data_root: e.target.value })} />
         </Field>
         {restart && (
@@ -285,6 +333,7 @@ export default function SettingsPage() {
         <div className="grid max-w-3xl gap-6">
           <Credentials settings={data} />
           <Preferences settings={data} />
+          <OutputFolder settings={data} />
           <Server settings={data} />
         </div>
       )}

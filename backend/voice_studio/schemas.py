@@ -248,6 +248,11 @@ class SettingsUpdate(Strict):
     max_attempts: Annotated[int, Field(ge=1, le=6)] | None = None
     request_timeout_seconds: Annotated[int, Field(ge=10, le=900)] | None = None
     dialogue_gap_ms: Annotated[int, Field(ge=0, le=5000)] | None = None
+    output_folder: Annotated[str, Field(max_length=500)] | None = Field(
+        None,
+        description="Where project folders are kept. Existing ones are moved. Null or empty restores the default. "
+        "Under WSL, Windows paths such as C:\\Audio are accepted.",
+    )
     # Stored in .env; server fields need a restart.
     auth_mode: Literal["auto", "api_key", "adc"] | None = None
     google_project: Annotated[str, Field(pattern=r"^([a-z0-9.:-]{4,60})?$")] | None = None

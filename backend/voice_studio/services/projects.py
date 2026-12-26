@@ -119,6 +119,11 @@ class ProjectService:
         with self.db.session() as s:
             return self._dict(self.row(s, project_id), self._stats(s))
 
+    def _occupied(self, project_id: str) -> bool:
+        """A folder that is not ours must never become a project: deleting the project would delete it."""
+        path = self.layout.projects_root / project_id
+        return path.is_symlink() or (path.exists() and (not path.is_dir() or any(path.iterdir())))
+
     def create(self, data: ProjectCreate, *, exist_ok: bool = False) -> dict[str, Any]:
         with self.db.session() as s:
             project_id = data.id
@@ -129,10 +134,17 @@ class ProjectService:
                     return self._dict(existing, self._stats(s))
                 if existing:
                     raise Conflict(f"Project {existing.id!r} already exists.")
+                if self._occupied(project_id):
+                    raise Conflict(
+                        f"The output folder already has something named {project_id!r}.",
+                        hint="Choose another project id, or rename that folder.",
+                    )
             else:
                 base = slugify(data.name, "project")[:58]
                 project_id, n = base, 2
-                while s.scalar(select(Project.id).where(func.lower(Project.id) == project_id)):
+                while s.scalar(
+                    select(Project.id).where(func.lower(Project.id) == project_id)
+                ) or self._occupied(project_id):
                     project_id, n = f"{base}-{n}", n + 1
             project = Project(
                 id=project_id,

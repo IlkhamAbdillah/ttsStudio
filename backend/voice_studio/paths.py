@@ -1,9 +1,13 @@
 """Path safety and on-disk layout.
 
 <data_root>/voice_studio.db
-<data_root>/projects/<project>/project.json
-<data_root>/projects/<project>/{audio,originals,metadata,scripts}/
+<projects_root>/<project>/project.json
+<projects_root>/<project>/{audio,originals,metadata,scripts}/
 <data_root>/previews/   <data_root>/voice_samples/   <data_root>/.runtime/
+
+projects_root is <data_root>/projects unless the user chose an output folder.
+The database always stays in data_root: SQLite is not safe on Windows drives
+mounted in WSL, or in folders that a cloud service synchronises.
 """
 
 from __future__ import annotations
@@ -12,11 +16,12 @@ import json
 import os
 import re
 import tempfile
+import time
 import unicodedata
 from pathlib import Path
 from typing import Any
 
-from .errors import UnsafePath
+from .errors import StudioError, UnsafePath
 
 ID_PATTERN = r"^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$"
 _RESERVED = {
@@ -80,6 +85,17 @@ def temp_path(directory: Path, suffix: str) -> Path:
     return Path(name)
 
 
+def replace_file(source: Path, target: Path) -> None:
+    """os.replace that waits out short locks by OneDrive, virus scanners or players on Windows drives."""
+    for delay in (0.1, 0.3, 0.6, 1.0, 2.0):
+        try:
+            os.replace(source, target)
+            return
+        except PermissionError:
+            time.sleep(delay)
+    os.replace(source, target)
+
+
 def write_atomic(path: Path, data: bytes) -> None:
     tmp = temp_path(path.parent, path.suffix)
     try:
@@ -87,7 +103,7 @@ def write_atomic(path: Path, data: bytes) -> None:
             handle.write(data)
             handle.flush()
             os.fsync(handle.fileno())
-        os.replace(tmp, path)
+        replace_file(tmp, path)
     except BaseException:
         tmp.unlink(missing_ok=True)
         raise
@@ -100,20 +116,35 @@ def write_json_atomic(path: Path, payload: Any) -> None:
 class Layout:
     def __init__(self, data_root: Path) -> None:
         self.root = data_root
+        self.default_projects_root = data_root / "projects"
+        self.projects_root = self.default_projects_root
 
     def ensure(self) -> None:
-        for name in ("projects", "previews", "voice_samples", ".runtime"):
+        for name in ("previews", "voice_samples", ".runtime"):
             (self.root / name).mkdir(parents=True, exist_ok=True)
 
+    def require_projects_root(self) -> None:
+        """Never recreate a chosen folder: a missing one usually means a drive that is not connected."""
+        if self.projects_root == self.default_projects_root:
+            self.projects_root.mkdir(parents=True, exist_ok=True)
+        elif not self.projects_root.is_dir():
+            raise StudioError(
+                f"The output folder {self.projects_root} is not available.",
+                code="output_folder_missing",
+                hint="Reconnect the drive or restore the folder, then try again.",
+            )
+
     def project(self, project_id: str) -> Path:
-        return safe_join(self.root, "projects", validate_id(project_id, "project id"))
+        return safe_join(self.projects_root, validate_id(project_id, "project id"))
 
     def ensure_project(self, project_id: str) -> Path:
+        self.require_projects_root()
         path = self.project(project_id)
         for name in ("audio", "originals", "metadata", "scripts"):
             (path / name).mkdir(parents=True, exist_ok=True)
         return path
 
+    # Paths of app files (such as voice samples) are stored relative to data_root.
     def relative(self, path: Path) -> str:
         return path.resolve().relative_to(self.root.resolve()).as_posix()
 

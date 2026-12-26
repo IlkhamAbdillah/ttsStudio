@@ -24,6 +24,7 @@ scripts/                schema export      docs/      data/ (local, ignored by g
 - **Validate, then publish.** Audio goes to a temporary file, is decoded by two independent readers, and only then renamed into place together with its sidecar, `project.json` and database row. A failed overwrite leaves the old audio untouched.
 - **Retries happen in one place.** The SDK's own retries are off. Timeouts, 429 and 5xx are retried with exponential backoff and jitter, honouring `Retry-After`. Invalid requests, rejected credentials and spent daily quotas are not. A rejected key stops the rest of the batch.
 - **Cancelling is cooperative.** A request already sent to Google is finished and kept, because it has been paid for.
+- **The output folder can move; the database cannot.** Projects may be kept on a Windows or cloud-synchronised drive, but SQLite needs a local one. A move copies and checks every file, switches in one transaction, and only then deletes the old copies.
 - **Database changes** are an ordered list in `db.py`, tracked with SQLite's `user_version`.
 
 ## Voice identity and performance
@@ -63,6 +64,6 @@ A new model with the same request format only needs `VOICE_MODELS`. A different 
 - Changes need the random token in `data/.runtime/token` (mode `0600`). The dashboard gets a derived `HttpOnly`, `SameSite=Strict` cookie, valid only from an allowed origin.
 - Read requests need no token, so other programs and users on this computer can read transcripts and audio while the server runs. On a shared machine, use the CLI without the server.
 - Keys live in the environment, the OS keyring or `.env` (`0600`). Error messages are redacted.
-- Ids and file names are allow-listed, and resolved paths must stay inside the data directory, including through symbolic links.
+- Ids and file names are allow-listed, and resolved paths must stay inside the data directory or the output folder, including through symbolic links.
 - FFmpeg runs without a shell, with a time limit and only local file protocols.
 - Bodies are limited to 4 MB, scenes to 8,000 characters and batches to 500 scenes.

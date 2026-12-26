@@ -64,7 +64,7 @@ Failures during generation appear in the job, as `scenes[].error`, in the same f
 | `GET, PATCH, DELETE /audio/{id}` | metadata, rename, delete |
 | `GET /audio/{id}/file?format=wav\|mp3&download=` | the file |
 | `POST /audio/{id}/export`, `GET /audio/{id}/verify` | make an MP3; check integrity |
-| `GET, PATCH /settings` | preferences; server settings need a restart |
+| `GET, PATCH /settings` | preferences; server settings need a restart. `output_folder` moves all projects and answers when that is done |
 | `PUT, DELETE /settings/credentials` | write-only: the key is never returned |
 
 ## Job states

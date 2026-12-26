@@ -32,7 +32,7 @@ Partly failed batches return `ok: false` together with the `outputs` that did su
 
 | Command | Purpose |
 | --- | --- |
-| `voice setup` | prepare the data directory and store credentials: `--api-key-stdin`, `--storage auto\|keyring\|env_file`, `--google-project`, `--google-location`, `--auth-mode` |
+| `voice setup` | prepare the data directory, move the output folder and store credentials: `--output-folder`, `--api-key-stdin`, `--storage auto\|keyring\|env_file`, `--google-project`, `--google-location`, `--auth-mode` |
 | `voice doctor [--live]` | check installation, credentials, models and features; `--live` generates one sentence |
 | `voice models [--refresh]` | configured models and whether you can use them |
 | `voice voices` | Google's voices: `--search`, `--language`, `--gender`, `--limit`, `--refresh` |

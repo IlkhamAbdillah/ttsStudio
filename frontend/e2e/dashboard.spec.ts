@@ -242,3 +242,20 @@ test("every page fits a phone, and the menu works", async ({ page }) => {
   await page.getByRole("link", { name: "Voices" }).click();
   await expect(page.getByRole("heading", { name: "Voices" })).toBeVisible();
 });
+
+test("settings: the output folder can be changed and restored", async ({ page }) => {
+  // The fresh server has no running jobs, which would block the move.
+  await page.goto("http://127.0.0.1:18902/settings");
+  const field = page.getByLabel("Save projects and audio in");
+  const before = await field.inputValue();
+  await field.fill("relative/folder");
+  await page.getByRole("button", { name: "Save and move files" }).click();
+  await expect(page.getByText("must be a full path").first()).toBeVisible();
+  await field.fill(`${before}-moved`);
+  await page.getByRole("button", { name: "Save and move files" }).click();
+  await expect(page.getByText("Output folder changed").first()).toBeVisible();
+  await page.reload();
+  await expect(field).toHaveValue(`${before}-moved`);
+  await page.getByRole("button", { name: "Move back to the default folder" }).click();
+  await expect(field).toHaveValue(before);
+});

@@ -214,6 +214,7 @@ export type Settings = {
     dialogue_gap_ms: number;
   };
   google: { auth_mode: "auto" | "api_key" | "adc"; google_project: string | null; google_location: string };
+  output_folder: { path: string; display_path: string; is_default: boolean; available: boolean };
   server: { host: string; port: number; data_root: string; env_file: string };
   credentials: Credentials;
   keyring_available: boolean;
@@ -221,6 +222,7 @@ export type Settings = {
   configured_models: string[];
   ffmpeg_available: boolean;
   restart_required?: boolean;
+  moved?: { projects: number; files: number; left_behind: string[] } | null;
 };
 
 export const isActive = (status: JobStatus) => status === "queued" || status === "running";
