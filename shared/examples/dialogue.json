@@ -1,0 +1,21 @@
+{
+  "project_id": "science-dialogue",
+  "default_language": "en-US",
+  "scenes": [
+    {
+      "id": "two_speakers",
+      "dialogue": [
+        { "speaker": "Ann", "voice_id": "google:Kore", "text": "Why is the sky blue?", "style": "curious" },
+        { "speaker": "Ben", "voice_id": "google:Puck", "text": "Because air scatters blue light the most.", "style": "upbeat" }
+      ]
+    },
+    {
+      "id": "three_speakers",
+      "dialogue": [
+        { "speaker": "Ann", "voice_id": "google:Kore", "text": "And why are sunsets red?" },
+        { "speaker": "Ben", "voice_id": "google:Puck", "text": "Good question!" },
+        { "speaker": "Professor", "voice_id": "professor_alex", "text": "The light crosses more air, so the blue is gone before it reaches you." }
+      ]
+    }
+  ]
+}

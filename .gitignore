@@ -1,0 +1,31 @@
+# secrets
+.env
+.env.*
+!.env.example
+*-credentials.json
+service-account*.json
+
+# local data
+/data/*
+!/data/.gitkeep
+
+# python
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+/build/
+/dist/
+
+# node
+node_modules/
+frontend/.next/
+frontend/out/
+frontend/next-env.d.ts
+*.tsbuildinfo
+frontend/.e2e/
+test-results/
+playwright-report/

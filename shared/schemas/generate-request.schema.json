@@ -1,0 +1,212 @@
+{
+  "$defs": {
+    "DialogueTurn": {
+      "additionalProperties": false,
+      "properties": {
+        "speaker": {
+          "maxLength": 40,
+          "minLength": 1,
+          "pattern": "^[\\w][\\w .'-]*$",
+          "title": "Speaker",
+          "type": "string"
+        },
+        "voice_id": {
+          "description": "Voice profile id, or 'google:<name>' for a provider voice.",
+          "maxLength": 200,
+          "minLength": 1,
+          "title": "Voice Id",
+          "type": "string"
+        },
+        "text": {
+          "maxLength": 8000,
+          "minLength": 1,
+          "title": "Text",
+          "type": "string"
+        },
+        "style": {
+          "anyOf": [
+            {
+              "description": "How to perform the line (emotion, delivery).",
+              "maxLength": 1000,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Style"
+        }
+      },
+      "required": [
+        "speaker",
+        "voice_id",
+        "text"
+      ],
+      "title": "DialogueTurn",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "A single scene. Without scene_id a new one is assigned, so nothing is overwritten.",
+  "properties": {
+    "project_id": {
+      "default": "default",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$",
+      "title": "Project Id",
+      "type": "string"
+    },
+    "scene_id": {
+      "anyOf": [
+        {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Scene Id"
+    },
+    "text": {
+      "anyOf": [
+        {
+          "maxLength": 8000,
+          "minLength": 1,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Text"
+    },
+    "dialogue": {
+      "anyOf": [
+        {
+          "items": {
+            "$ref": "#/$defs/DialogueTurn"
+          },
+          "maxItems": 100,
+          "minItems": 1,
+          "type": "array"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Dialogue"
+    },
+    "language": {
+      "anyOf": [
+        {
+          "examples": [
+            "en-US",
+            "id-ID"
+          ],
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Language"
+    },
+    "voice_id": {
+      "anyOf": [
+        {
+          "description": "Voice profile id, or 'google:<name>' for a provider voice.",
+          "maxLength": 200,
+          "minLength": 1,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Voice Id"
+    },
+    "model": {
+      "anyOf": [
+        {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,119}$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Model"
+    },
+    "style": {
+      "anyOf": [
+        {
+          "description": "How to perform the line (emotion, delivery).",
+          "maxLength": 1000,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Style"
+    },
+    "pace": {
+      "anyOf": [
+        {
+          "enum": [
+            "slow",
+            "normal",
+            "fast"
+          ],
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Pace"
+    },
+    "speaker": {
+      "anyOf": [
+        {
+          "maxLength": 40,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Speaker"
+    },
+    "output_filename": {
+      "anyOf": [
+        {
+          "maxLength": 104,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Output Filename"
+    },
+    "overwrite": {
+      "default": false,
+      "title": "Overwrite",
+      "type": "boolean"
+    }
+  },
+  "title": "GenerateRequest",
+  "type": "object"
+}

@@ -1,0 +1,110 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "additional_languages": {
+      "default": [],
+      "items": {
+        "examples": [
+          "en-US",
+          "id-ID"
+        ],
+        "type": "string"
+      },
+      "title": "Additional Languages",
+      "type": "array"
+    },
+    "accent": {
+      "default": "",
+      "maxLength": 200,
+      "title": "Accent",
+      "type": "string"
+    },
+    "character_description": {
+      "default": "",
+      "maxLength": 2000,
+      "title": "Character Description",
+      "type": "string"
+    },
+    "default_style": {
+      "default": "",
+      "description": "How to perform the line (emotion, delivery).",
+      "maxLength": 1000,
+      "title": "Default Style",
+      "type": "string"
+    },
+    "default_pace": {
+      "default": "normal",
+      "enum": [
+        "slow",
+        "normal",
+        "fast"
+      ],
+      "title": "Default Pace",
+      "type": "string"
+    },
+    "tags": {
+      "default": [],
+      "items": {
+        "maxLength": 40,
+        "minLength": 1,
+        "type": "string"
+      },
+      "maxItems": 20,
+      "title": "Tags",
+      "type": "array"
+    },
+    "favorite": {
+      "default": false,
+      "title": "Favorite",
+      "type": "boolean"
+    },
+    "id": {
+      "anyOf": [
+        {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Id"
+    },
+    "name": {
+      "maxLength": 200,
+      "minLength": 1,
+      "pattern": "\\S",
+      "title": "Name",
+      "type": "string"
+    },
+    "provider": {
+      "const": "google",
+      "default": "google",
+      "title": "Provider",
+      "type": "string"
+    },
+    "provider_voice_id": {
+      "maxLength": 200,
+      "minLength": 1,
+      "pattern": "^[A-Za-z0-9_-]+$",
+      "title": "Provider Voice Id",
+      "type": "string"
+    },
+    "language": {
+      "default": "en-US",
+      "examples": [
+        "en-US",
+        "id-ID"
+      ],
+      "title": "Language",
+      "type": "string"
+    }
+  },
+  "required": [
+    "name",
+    "provider_voice_id"
+  ],
+  "title": "VoiceCreate",
+  "type": "object"
+}

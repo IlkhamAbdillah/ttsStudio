@@ -1,0 +1,20 @@
+{
+  "project_id": "science-education",
+  "default_language": "en-US",
+  "scenes": [
+    {
+      "id": "scene_001",
+      "text": "Welcome to our science lesson!",
+      "language": "en-US",
+      "voice_id": "professor_alex",
+      "style": "Warm, curious, educational documentary narration"
+    },
+    {
+      "id": "scene_002",
+      "text": "Tahukah kamu bagaimana alam semesta terbentuk?",
+      "language": "id-ID",
+      "voice_id": "narrator_indonesia",
+      "style": "Friendly, enthusiastic, clear Indonesian narration"
+    }
+  ]
+}
